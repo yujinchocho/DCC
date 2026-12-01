@@ -187,7 +187,7 @@ body.frameless .nav{bottom:14px}
 .pn-pg{position:absolute;top:0;width:402px;height:386px}
 .pn-art{position:absolute;left:0;top:0;width:402px;height:386px;transform-origin:201px 225px}   /* 장마다 그림만 CFG.NOTICE_ART배로 줄임 (글씨·점·버튼은 그대로) */
 .pn-t{position:absolute;left:14px;right:14px;text-align:center;font-size:20px;font-weight:700;line-height:30px;letter-spacing:-.4px;word-break:keep-all}
-.pn-t em{font-style:normal;color:#D9483F}   /* 고지 2·3장 강조: 빨강 (본실험 v2.0) */
+.pn-t em{font-style:normal;color:#1F6FEB}   /* 고지 2·3장 강조: 블루 (12/1 파일럿과 같게 되돌림 — 11/25 답변: 빨강은 은행 앱에서 경고 신호) */
 .pn-s{position:absolute;left:14px;right:14px;text-align:center;font-size:14px;line-height:20px;color:#808080;letter-spacing:-.2px}
 .pn-dots{position:absolute;left:0;right:0;display:flex;justify-content:center;gap:6px}
 .pn-dots i{width:6px;height:6px;border-radius:3px;background:#d7d9dd;transition:width .35s,background .35s}
@@ -616,9 +616,9 @@ const CFG = {
   COACH_AFTER: 8,  // 홈: 하단 상품/추천 탭 말풍선이 뜨기까지
   HOME_MIN: 10,  // 홈: '다음'이 활성화되기까지
   NOTICE_TEXT_ONLY: true,  // 고지: 그림·애니메이션 없이 문구만 (false면 그림 버전)
-  NOTICE_NUDGE: [3, 3, 3],  // 고지 1·2·3장: 이 시간(초) 안에 [계속하기]를 누르면 '잠시 후 넘어갈 수 있어요' 말풍선 (장마다 한 번, 다시 누르면 넘어감)
+  NOTICE_NUDGE: [0, 0, 0],  // (꺼 둠 — 12/1 파일럿과 같게 3초 잠금으로 되돌림) 고지 1·2·3장: 이 시간(초) 안에 누르면 말풍선
   NOTICE_ART: 0.75,  // 고지 그림(카드·칩·폴더) 크기 배율 — 글씨 크기는 그대로
-  NOTICE_PAGE_LOCK: 0,  // 고지 3장: 잠금 없음 — 대신 3초 전에 누르면 말풍선 (닫기 X 없음 · 자동 넘김 없음)
+  NOTICE_PAGE_LOCK: 3,  // 고지 3장: 장마다 [계속하기]가 활성화되기까지(초) — 12/1 파일럿과 같게 3초 잠금으로 되돌림 (닫기 X 없음 · 자동 넘김 없음)
   HL_DELAY: 0,        // 고지가 뜬 뒤 안내 문구 강조까지 — 강조 문구가 있는 버전만
   EXPLORE_MIN: 10,  // 추천 탭: 고지를 닫은 뒤 '다음'이 활성화되기까지
   EXPLORE_SEEN: 0,
@@ -630,7 +630,7 @@ const CFG = {
   TASK_PROMPT: true,  // 고지 확인 후 가벼운 과제 문구 표시 (사전검사는 문구 설정으로 끔)
   LOG_ENDPOINT: ''    // Google Apps Script 웹앱 주소 (연구 버전 설정에서 지정)
 };
-// 연구 버전 설정 — 본실험 v2.0 (재설문). 파일럿(Pilot.html)과 다른 점: 고지 강조 빨강 · [계속하기] 잠금 대신 3초 전 말풍선 '잠시 후 넘어갈 수 있어요' · 참여자 번호 RS · 새 시트(Code_Main_v2.gs)
+// 연구 버전 설정 — 본실험 v2.0 (재설문). 파일럿(Pilot.html)과 다른 점: (12/1 고지 강조 빨강·3초 전 말풍선은 파일럿과 같게 되돌림 — 블루 · 3초 잠금) · 참여자 번호 RS · 새 시트(Code_Main_v2.gs)
 const STUDY = {
   mode: 'main',
   version: 'v2.0-main-friends',
@@ -1339,7 +1339,7 @@ function markSeen(id, how) {
 /* ================= 고지 (v2.0: 3장 안내) =================
  * 1장 새 페이지 안내(상품 카드 2번 회전) → 2장 ★ 목적 문장(데이터 칩이 흐려지며 겹쳐 흰 박스 → 터지며 추천 예시: 금융 카드 / OTT 포스터) → 3장 범위 약속(칩이 모여 폴더 뒤판과 앞판 사이로 들어감).
  * 제목·부제는 애니메이션 없음 · 이미지 영역만 옆으로 넘어감 · 애니메이션은 장마다 한 번만 재생 · 자동 넘김 없음
- * [계속하기]는 장마다 CFG.NOTICE_PAGE_LOCK초 뒤 활성(본실험 v2.0: 0 = 잠금 없음, 대신 CFG.NOTICE_NUDGE초 전에 누르면 말풍선) · 닫기(X) 없음 · 장별 머문 시간 기록(notice_p1~3_ms)
+ * [계속하기]는 장마다 CFG.NOTICE_PAGE_LOCK초 뒤 활성(본실험 v2.0: 3초 · 12/1 파일럿과 같게 되돌림) · 닫기(X) 없음 · 장별 머문 시간 기록(notice_p1~3_ms)
  */
 const NIC = {
   card: '<svg width="27" height="27" viewBox="0 0 27 27" fill="none"><rect x="3.3" y="6.6" width="19.8" height="14.3" rx="2.2" stroke="#404040" stroke-width="1.5"/><path d="M7.7 16.5h.01" stroke="#404040" stroke-width="1.5" stroke-linecap="round"/><path d="M4.4 12.1h18.7" stroke="#404040" stroke-width="1.5" stroke-linecap="round"/></svg>',
@@ -1452,7 +1452,7 @@ function placeNotice() {
 function noticeNudge() {
   const el = $('notice'), b = $('nbtn'); if (!el || !b) return;
   const c = document.createElement('div'); c.className = 'coach'; c.id = 'nNudge'; c.setAttribute('role', 'status');
-  c.innerHTML = '잠시 후 넘어갈 수 있어요<i></i>'; el.appendChild(c);
+  c.innerHTML = '충분히 확인하셨나요?<i></i>'; el.appendChild(c);
   const w = c.offsetWidth, h = c.offsetHeight;
   c.style.left = Math.round((402 - w) / 2) + 'px'; c.style.top = (parseFloat(b.style.top) - h - 14) + 'px';
   c.querySelector('i').style.left = Math.round(w / 2 - 7) + 'px';
@@ -2158,7 +2158,7 @@ function renderLog() {
 }
 function setSpec() {
   const f = FAST ? ' (지금은 1/10)' : '';
-  $('spec').textContent = `홈 말풍선 ${CFG.COACH_AFTER}초 · 홈은 하단 탭으로만 이동 · 고지 3장(문구만) · ${CFG.NOTICE_NUDGE.join('/')}초 전에 누르면 말풍선 · 추천 탭 ${CFG.EXPLORE_MIN}초 · 씽킹트래블 ${CFG.TRAVEL_MIN}초 뒤 다음 가능 (0초 = 대기 없음) · 뒤로 가기 범위: ${CFG.BACK_SCOPE === 'all' ? '전체' : '같은 단계 안'}${f}`;
+  $('spec').textContent = `홈 말풍선 ${CFG.COACH_AFTER}초 · 홈은 하단 탭으로만 이동 · 고지 3장(문구만) · 장마다 ${CFG.NOTICE_PAGE_LOCK}초 잠금 · 추천 탭 ${CFG.EXPLORE_MIN}초 · 씽킹트래블 ${CFG.TRAVEL_MIN}초 뒤 다음 가능 (0초 = 대기 없음) · 뒤로 가기 범위: ${CFG.BACK_SCOPE === 'all' ? '전체' : '같은 단계 안'}${f}`;
 }
 function markCond() {
   document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === S.cond));
