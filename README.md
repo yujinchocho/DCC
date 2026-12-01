@@ -21,6 +21,12 @@
 - 11/9 09:5x~ 번호 요청 15초 대기 + 1회 재시도 (LOCAL 줄이기) · Code.gs: LOCAL 완료자도 조건 균형에 포함, LOCAL은 첫 설문 때 assign에 줄 생성
 - 11/9 12:0x~ 설문 제출·완료·연락처는 서버가 저장을 확인할 때까지 다시 보냄(기기에 대기열 저장) · 이미 완료 화면을 열면 서버에 확인 안 된 응답을 기기에서 복구 전송(pages에 page=recover) · Code.gs: 순서 못 받으면 errors에 busy 기록, 행동 기록 때는 상태 재계산 생략, 복구 전송 때 처음 완료 시각 유지
 
+## 본실험 v2.0 지인용 (Main_v2_friends.html)
+- 참여자 링크(배포 후): https://yujinchocho.github.io/DCC/Main_v2_friends.html — 업체용 Main_v2.html과 화면·문항·서버 코드가 같고, 응답은 **지인용 전용 구글 시트**로 따로 받음
+- Main_v2.html과 다른 점: `STUDY.endpoint`(지인용 시트의 웹 앱 주소) · `study: 'main2f'`(브라우저 저장 키) · `prefix: 'FR'`(FR001…) · `version: 'v2.0-main-friends'` · 동의 화면 보상 줄 없음
+- 지인용 시트: 새 구글 시트 → 확장 프로그램 → Apps Script에 `Code_Main_v2.gs`를 그대로 붙여넣어 웹 앱으로 배포 (번호 앞 글자는 사이트가 보내는 FR을 씀)
+- Main_v2.html을 고치면 이 파일에도 같은 수정을 해야 함 (설정 5줄 · 보상 줄 말고는 같은 파일)
+
 ## 본실험 v2.0 (Main_v2.html) — 재설문
 - 참여자 링크(배포 후): https://yujinchocho.github.io/DCC/Main_v2.html
 - 테스트: 링크 끝에 `#test` (TEST… 번호) · 빠르게 `#test#fast` · 기록 지우기 `#reset` · 화면 확인 `#review-fin-b-tab`
