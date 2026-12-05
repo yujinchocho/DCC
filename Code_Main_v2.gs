@@ -104,6 +104,7 @@ function doPost(e) {
   try {
     let out = { ok: true };
     if (d.kind === 'assign') out = assign_(d);
+    else if (d.kind === 'status') out = { ok: true, closed: isClosed_() };
     else if (d.kind === 'page') savePage_(d);
     else if (d.kind === 'events') saveEventsFree_(d);
     else if (d.kind === 'complete') complete_(d);
@@ -186,6 +187,8 @@ function assign_(d) {
   const prefix = isTest ? 'TEST' : fam;
   const again = () => { const had = d.key && props.getProperty('k_' + d.key); if (!had) return null; const [pid, cond] = had.split('|'); return { pid: pid, cond: cond, again: true }; };
   const a0 = again(); if (a0) return Object.assign({ ok: true }, a0);
+  if (!isTest && isClosed_()) return { ok: false, closed: true };   // 지정 배정 목표를 채워 모집 마감
+  const force = forceCond_();
   const at = new Date();
   const r = withLock_(7000, () => {
     const a1 = again(); if (a1) return a1;
@@ -199,7 +202,7 @@ function assign_(d) {
     let pool = CONDS.filter(c => (st.done[c] || 0) === minDone);
     const minLive = Math.min.apply(null, pool.map(c => live[c]));
     pool = pool.filter(c => live[c] === minLive);
-    const cond = pool[Math.floor(Math.random() * pool.length)];
+    const cond = force || pool[Math.floor(Math.random() * pool.length)];   // 지정 배정 중이면 그 조건
     if (!isTest) st.live.push([cond, nowMs, pid]);
     const rows = { assign: reserve_(st, 'assign'), responses: reserve_(st, 'responses'), events: reserve_(st, 'events') };
     props.setProperty(ST_KEY, JSON.stringify(st));
@@ -349,6 +352,7 @@ function complete_(d) {
   }
   touchCells_(d.pid, { last_stage: 'end', last_screen: 'end' });
   if (first && !/^TEST/.test(String(d.pid)) && CONDS.indexOf(d.cond) >= 0) markDone_(d.pid, d.cond);
+  if (first && !/^TEST/.test(String(d.pid))) countForced_(d);
 
   const m = d.metrics || {}, dev = d.device || {};
   const S = sheet_('summary');
@@ -504,6 +508,10 @@ function onOpen() {
     .addItem('배정 기록 다시 읽기 (시트에서 줄을 지운 뒤)', 'resetAssignState')
     .addItem('테스트 기록 지우기 (TEST · LOCAL-LOADT 줄)', 'clearTestRows')
     .addSeparator()
+    .addItem('지정 배정 시작: 금융 C 유효 2명 모이면 마감', 'startForceFinC')
+    .addItem('지정 배정 상태 보기', 'showForceStatus')
+    .addItem('지정 배정 끄고 링크 다시 열기', 'stopForce')
+    .addSeparator()
     .addItem('행동 기록 펼치기 (events → events_flat, 한 행동 한 줄 · 참여자별 접기)', 'flattenEvents')
     .addItem('events_flat 접힌 줄 모두 열기', 'expandEvents')
     .addToUi();
@@ -612,4 +620,54 @@ function sheetNoLock_(name) {   // 순서 구간 안에서 부름: 탭이 없으
 }
 function json_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/* ---------- 지정 배정 · 자동 마감 (12/5 추가) ----------
+ * 스크립트 속성 FORCE_COND가 있으면 새 참여자를 모두 그 조건에 배정하고,
+ * 그 조건에서 주의 점검(T1 5번 = 3)을 통과한 완료자가 FORCE_NEED명이 되면 CLOSED = 1 → 새 배정을 받지 않음(모집 마감).
+ * 속성이 없으면 지금까지와 똑같이 동작 (업체용 시트에는 영향 없음 — 메뉴를 누른 시트에서만 켜짐).
+ * 마감 전에 이미 시작한 사람은 끝까지 응답할 수 있고, 그 응답도 저장됨. */
+function forceCond_() {
+  const c = PropertiesService.getScriptProperties().getProperty('FORCE_COND');
+  return c && CONDS.indexOf(c) >= 0 ? c : null;
+}
+function isClosed_() { return PropertiesService.getScriptProperties().getProperty('CLOSED') === '1'; }
+function countForced_(d) {
+  const props = PropertiesService.getScriptProperties();
+  const c = forceCond_(); if (!c || d.cond !== c) return;
+  let ok = false;
+  try {
+    const sh = respSheet_(); const h = respHeader_(sh, true); const col = h.indexOf('T1_q7'); const row = findRow_(sh, d.pid);
+    if (col >= 0 && row > 0) ok = String(sh.getRange(row, col + 1).getValue()).trim() === '3';
+  } catch (err) { logError_(err, null); }
+  withLock_(7000, () => {
+    const log = JSON.parse(props.getProperty('FORCE_LOG') || '[]');
+    if (log.some(x => x.pid === d.pid)) return;
+    log.push({ pid: d.pid, cond: d.cond, attn_ok: ok, at: new Date().toISOString() });
+    props.setProperty('FORCE_LOG', JSON.stringify(log));
+    const got = log.filter(x => x.attn_ok).length;
+    const need = Number(props.getProperty('FORCE_NEED') || 0);
+    if (need && got >= need) { props.setProperty('CLOSED', '1'); props.setProperty('CLOSED_AT', new Date().toISOString()); }
+  });
+}
+function startForceFinC() {
+  const props = PropertiesService.getScriptProperties();
+  props.setProperties({ FORCE_COND: 'fin-c', FORCE_NEED: '2', FORCE_LOG: '[]', FORCE_FROM: new Date().toISOString() });
+  props.deleteProperty('CLOSED'); props.deleteProperty('CLOSED_AT');
+  try { SpreadsheetApp.getActive().toast('지금부터 새 참여자는 금융 C에 배정돼요. 주의 점검 통과 완료자 2명이 모이면 자동으로 마감돼요.', '연구 도구', 8); } catch (_) {}
+}
+function showForceStatus() {
+  const p = PropertiesService.getScriptProperties().getProperties();
+  const log = JSON.parse(p.FORCE_LOG || '[]');
+  const msg = '지정 조건: ' + (p.FORCE_COND || '없음') + ' · 시작: ' + (p.FORCE_FROM || '-') + '\n' +
+    '완료 ' + log.length + '명 (주의 점검 통과 ' + log.filter(x => x.attn_ok).length + ' / 목표 ' + (p.FORCE_NEED || '-') + ')\n' +
+    log.map(x => x.pid + ' · ' + (x.attn_ok ? '통과' : '탈락') + ' · ' + x.at).join('\n') + '\n' +
+    '마감: ' + (p.CLOSED === '1' ? '예 (' + p.CLOSED_AT + ')' : '아니오');
+  Logger.log(msg);
+  try { SpreadsheetApp.getUi().alert(msg); } catch (_) {}
+}
+function stopForce() {
+  const props = PropertiesService.getScriptProperties();
+  ['FORCE_COND', 'FORCE_NEED', 'CLOSED', 'CLOSED_AT'].forEach(k => props.deleteProperty(k));   // FORCE_LOG · FORCE_FROM은 기록으로 남김
+  try { SpreadsheetApp.getActive().toast('지정 배정을 끄고 링크를 다시 열었어요 (원래 배정 방식).', '연구 도구', 6); } catch (_) {}
 }
